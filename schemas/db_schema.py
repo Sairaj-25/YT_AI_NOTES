@@ -1,18 +1,38 @@
-from pydantic import BaseModel, EmailStr
 from typing import List
 
-# user schemas
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 class UserCreate(BaseModel):
-    name: str
+    name: str = Field(..., min_length=1, max_length=120)
     email: EmailStr
-    password: str
+    password: str = Field(..., min_length=6, max_length=128)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def validate_name(cls, value: object) -> str:
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError("Name must not be empty.")
+        return value.strip()
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_email(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip().lower()
+        return value
 
 
 class UserLogin(BaseModel):
     username: EmailStr
-    password: str
+    password: str = Field(..., min_length=1, max_length=128)
+
+    @field_validator("username", mode="before")
+    @classmethod
+    def normalize_username(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip().lower()
+        return value
 
 
 class NoteCreate(BaseModel):
@@ -21,8 +41,7 @@ class NoteCreate(BaseModel):
     content: str
     owner_id: str
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class NoteResponse(BaseModel):
@@ -33,8 +52,7 @@ class NoteResponse(BaseModel):
     content: str
     owner_id: int
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class UserWithNotes(BaseModel):
@@ -45,5 +63,4 @@ class UserWithNotes(BaseModel):
     name: str
     notes: List[NoteResponse]
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

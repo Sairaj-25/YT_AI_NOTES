@@ -9,9 +9,64 @@ marked.use({
 });
 
 /**
+ * Sanitize rendered markdown HTML before inserting into the DOM.
+ * Uses DOMPurify when available and falls back to strict DOM sanitization.
+ */
+function sanitizeHtml(dirtyHtml) {
+    if (typeof DOMPurify !== 'undefined') {
+        return DOMPurify.sanitize(dirtyHtml, {
+            FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'svg', 'style', 'form'],
+            FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'onfocus'],
+        });
+    }
+
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(dirtyHtml, 'text/html');
+    const blockedTags = new Set(['SCRIPT', 'IFRAME', 'OBJECT', 'EMBED', 'SVG', 'STYLE', 'LINK', 'META', 'BASE', 'FORM']);
+    const urlAttrs = new Set(['href', 'src', 'xlink:href', 'action', 'formaction']);
+
+    doc.body.querySelectorAll('*').forEach(function (el) {
+        if (blockedTags.has(el.tagName)) {
+            el.remove();
+            return;
+        }
+        Array.from(el.attributes).forEach(function (attr) {
+            const name = attr.name.toLowerCase();
+            const val = attr.value.trim().toLowerCase();
+            if (name.startsWith('on') || name === 'srcdoc') {
+                el.removeAttribute(attr.name);
+            } else if (urlAttrs.has(name) && /^(javascript|data|vbscript):/i.test(val)) {
+                el.removeAttribute(attr.name);
+            }
+        });
+    });
+
+    return doc.body.innerHTML;
+}
+
+/**
+ * Allow HTMX to display 4xx/5xx error messages in #resultContainer,
+ * and redirect to /login if the session expired (401).
+ */
+document.body.addEventListener('htmx:beforeSwap', function (evt) {
+    if (!evt.detail.target || evt.detail.target.id !== 'resultContainer') return;
+
+    if (evt.detail.xhr.status === 401) {
+        window.location.href = '/login';
+        evt.detail.shouldSwap = false;
+        return;
+    }
+
+    if (evt.detail.xhr.status >= 400) {
+        evt.detail.shouldSwap = true;
+        evt.detail.isError = false;
+    }
+});
+
+/**
  * After HTMX swaps blog_result.html into #resultContainer:
  *  1. Read raw markdown from JSON <script> tag
- *  2. Parse with marked.js → inject HTML into #blogContent
+ *  2. Parse with marked.js & sanitize → inject HTML into #blogContent
  *  3. Run highlight.js manually on code blocks
  *  4. Animate card in & scroll to result
  *  5. Set PDF date labels
@@ -38,8 +93,8 @@ document.body.addEventListener('htmx:afterSwap', function (evt) {
     // Populate hidden #rawMarkdown div for copy/PDF handlers
     if (rawEl) rawEl.textContent = markdown;
 
-    // ── Render markdown → HTML ─────────────────────────────
-    contentDiv.innerHTML = marked.parse(markdown);
+    // ── Render markdown → sanitized HTML ──────────────────
+    contentDiv.innerHTML = sanitizeHtml(marked.parse(markdown));
 
     // ── Syntax highlight code blocks (manual, since highlight
     //    option no longer exists in marked v5+) ─────────────
@@ -76,7 +131,7 @@ document.body.addEventListener('htmx:afterSwap', function (evt) {
 });
 
 
-/* ── Chapter banner styler ────────────────────────────────── */
+/* ── Chapter banner styler (DOM-safe, no innerHTML interpolation) ── */
 function styleChapterBanner(container) {
     const h2 = container.querySelector('h2');
     if (!h2) return;
@@ -86,9 +141,20 @@ function styleChapterBanner(container) {
     if (match) {
         const label = match[1].trim();
         const title = match[2].replace(/\u00a0/g, ' ').trim();
-        h2.innerHTML =
-            `<span style="font-weight:900;margin-right:16px;white-space:nowrap;">${label}</span>` +
-            `<span style="font-weight:600;">${title}</span>`;
+
+        const labelSpan = document.createElement('span');
+        labelSpan.style.fontWeight = '900';
+        labelSpan.style.marginRight = '16px';
+        labelSpan.style.whiteSpace = 'nowrap';
+        labelSpan.textContent = label;
+
+        const titleSpan = document.createElement('span');
+        titleSpan.style.fontWeight = '600';
+        titleSpan.textContent = title;
+
+        h2.textContent = '';
+        h2.appendChild(labelSpan);
+        h2.appendChild(titleSpan);
     }
 }
 
@@ -123,7 +189,7 @@ function handleDownloadPDF(btn) {
     const blogContent = document.getElementById('blogContent');
     const pdfBody     = document.getElementById('pdfBody');
     if (blogContent && pdfBody) {
-        pdfBody.innerHTML = blogContent.innerHTML;
+        pdfBody.innerHTML = sanitizeHtml(blogContent.innerHTML);
     }
 
     if (icon)  icon.className  = 'fa-solid fa-spinner fa-spin';

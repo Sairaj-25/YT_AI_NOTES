@@ -60,4 +60,4 @@ def transcribe_audio_whisper(file_path: str) -> str:
 
     except Exception as e:
         logger.error(f"Transcription error: {e}", exc_info=True)
-        return f"{TRANSCRIPTION_FAILED_PREFIX} {e}"
+        return f"{TRANSCRIPTION_FAILED_PREFIX} Unable to transcribe audio."

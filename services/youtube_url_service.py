@@ -25,10 +25,10 @@ from urllib.parse import parse_qs, urlparse
 logger = logging.getLogger(__name__)
 
 # Matches paths like  /shorts/<id>  /embed/<id>  /v/<id>
-_PATH_VIDEO_ID_RE = re.compile(r"^/(?:shorts|embed|v|e)/([A-Za-z0-9_-]{11})")
+_PATH_VIDEO_ID_RE = re.compile(r"^/(?:shorts|embed|v|e)/([A-Za-z0-9_-]{11})(?:/|$)")
 
 # Matches  youtu.be/<id>
-_YOUTU_BE_RE = re.compile(r"^([A-Za-z0-9_-]{11})")
+_YOUTU_BE_RE = re.compile(r"^([A-Za-z0-9_-]{11})(?:/|$)")
 
 # Valid YouTube video IDs are exactly 11 URL-safe base64 characters
 _VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
@@ -44,6 +44,12 @@ def extract_video_id(url: str) -> str | None:
     try:
         parsed = urlparse(url.strip())
     except Exception:
+        return None
+
+    if parsed.scheme not in ("http", "https"):
+        return None
+
+    if parsed.username or parsed.password:
         return None
 
     hostname = parsed.hostname or ""
@@ -90,3 +96,8 @@ def normalize_youtube_url(url: str) -> str:
 
     logger.warning("Could not extract video ID from URL %r — using URL as-is.", url)
     return url.strip()
+
+
+def is_valid_youtube_url(url: str) -> bool:
+    """Return True if *url* is an http(s) URL pointing to a valid YouTube video ID."""
+    return extract_video_id(url) is not None

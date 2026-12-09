@@ -1,19 +1,42 @@
 import logging
+
 from google import genai
-from core.config import get_settings
 from google.genai import types
+
+from core.config import get_settings
 
 logger = logging.getLogger(__name__)
 
-settings = get_settings()
+# Lazily initialized client so module import never crashes if GEMINI_API_KEY is unset.
+gemini_client: genai.Client | None = None
 
-# Initialize client once (singleton style)
-gemini_client = genai.Client(api_key=settings.GEMINI_API_KEY)
+
+def get_gemini_client() -> genai.Client | None:
+    global gemini_client
+    if gemini_client is not None:
+        return gemini_client
+
+    api_key = get_settings().GEMINI_API_KEY.strip()
+    if not api_key:
+        return None
+
+    gemini_client = genai.Client(api_key=api_key)
+    return gemini_client
+
+
+def note_generation_succeeded(note_content: str | None) -> bool:
+    return bool(note_content) and not note_content.startswith(
+        ("Error:", "Error generating")
+    )
 
 
 def generate_note_from_transcription(transcription: str) -> str:  # always returns str
     if not transcription or len(transcription.strip()) < 20:
         return "Error: Transcription too short or Invalid"
+
+    client = get_gemini_client()
+    if client is None:
+        return "Error: AI service is not configured."
 
     try:
         prompt = f"""
@@ -66,7 +89,7 @@ def generate_note_from_transcription(transcription: str) -> str:  # always retur
         {transcription}
         """
 
-        response = gemini_client.models.generate_content(
+        response = client.models.generate_content(
             model="gemini-2.5-flash",
             contents=prompt,
             config=types.GenerateContentConfig(
@@ -83,4 +106,4 @@ def generate_note_from_transcription(transcription: str) -> str:  # always retur
 
     except Exception as e:
         logger.error(f"Gemini API error: {e}", exc_info=True)
-        return f"Error generating blog: {str(e)}"
+        return "Error generating notes. Please try again later."

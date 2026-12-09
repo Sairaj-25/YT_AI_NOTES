@@ -6,5 +6,5 @@ class AudioDownloadRequest(BaseModel):
 
 
 class AudioDownloadResponse(BaseModel):
-    file_path: set
+    file_path: str
     success: bool
