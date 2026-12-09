@@ -66,7 +66,9 @@ async def test_e2e_signup_generate_cache_and_logout(
     monkeypatch.setattr(
         gn_ep,
         "generate_note_from_transcription",
-        lambda tr: "## Chapter · 01 Python\n\n### Decorators\n- Wrap functions cleanly.",
+        lambda tr: (
+            "## Chapter · 01 Python\n\n### Decorators\n- Wrap functions cleanly."
+        ),
     )
 
     r_note1 = await client.post(

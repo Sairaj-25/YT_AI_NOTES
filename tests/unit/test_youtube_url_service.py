@@ -49,6 +49,13 @@ def test_extract_video_id_invalid_urls(url: str):
 def test_normalize_youtube_url_canonicalizes_variants():
     canonical = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
     assert normalize_youtube_url("https://youtu.be/dQw4w9WgXcQ?si=abc") == canonical
-    assert normalize_youtube_url("https://m.youtube.com/watch?v=dQw4w9WgXcQ&t=10") == canonical
-    assert normalize_youtube_url("https://www.youtube.com/shorts/dQw4w9WgXcQ") == canonical
-    assert normalize_youtube_url("https://www.youtube.com/embed/dQw4w9WgXcQ") == canonical
+    assert (
+        normalize_youtube_url("https://m.youtube.com/watch?v=dQw4w9WgXcQ&t=10")
+        == canonical
+    )
+    assert (
+        normalize_youtube_url("https://www.youtube.com/shorts/dQw4w9WgXcQ") == canonical
+    )
+    assert (
+        normalize_youtube_url("https://www.youtube.com/embed/dQw4w9WgXcQ") == canonical
+    )

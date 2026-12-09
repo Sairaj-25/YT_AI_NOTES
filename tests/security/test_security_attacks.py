@@ -128,7 +128,9 @@ async def test_attack_xss_in_error_message_and_valid_notes_containing_word_error
     monkeypatch.setattr(
         gn_ep,
         "download_audio_with_metadata",
-        lambda link: ads.AudioDownload(file_path=str(audio_file), title="Python Errors"),
+        lambda link: ads.AudioDownload(
+            file_path=str(audio_file), title="Python Errors"
+        ),
     )
     monkeypatch.setattr(
         gn_ep,
@@ -340,7 +342,9 @@ def test_attack_oauth_future_timestamp_rejected():
 
 
 @pytest.mark.asyncio
-async def test_attack_github_unverified_email_and_account_takeover_prevented(db_session):
+async def test_attack_github_unverified_email_and_account_takeover_prevented(
+    db_session,
+):
     # Profile claims an email that user/emails explicitly lists as unverified
     with pytest.raises(HTTPException):
         auth_service.pick_github_email(
@@ -373,7 +377,9 @@ async def test_attack_yt_process_does_not_leak_internal_file_path(
     audio_file = isolated_storage["media"] / "secret_dir_clip.m4a"
     audio_file.write_bytes(b"audio")
     monkeypatch.setattr(tr_ep, "download_audio", lambda link: str(audio_file))
-    monkeypatch.setattr(tr_ep, "transcribe_audio_whisper", lambda fp: "Valid transcript")
+    monkeypatch.setattr(
+        tr_ep, "transcribe_audio_whisper", lambda fp: "Valid transcript"
+    )
 
     resp = await authenticated_client.post(
         "/api/v1/yt/process",

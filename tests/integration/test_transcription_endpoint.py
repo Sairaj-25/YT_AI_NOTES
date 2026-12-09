@@ -11,7 +11,9 @@ async def test_process_video_success_and_cleans_audio(
     audio_file.write_bytes(b"audio")
 
     monkeypatch.setattr(tr_ep, "download_audio", lambda link: str(audio_file))
-    monkeypatch.setattr(tr_ep, "transcribe_audio_whisper", lambda fp: "Hello transcript")
+    monkeypatch.setattr(
+        tr_ep, "transcribe_audio_whisper", lambda fp: "Hello transcript"
+    )
 
     resp = await authenticated_client.post(
         "/api/v1/yt/process",

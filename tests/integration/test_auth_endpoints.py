@@ -114,7 +114,11 @@ async def test_github_login_and_callback_flow(client, monkeypatch):
             if endpoint == "user/emails":
                 return SimpleNamespace(
                     json=lambda: [
-                        {"email": "ghuser@example.com", "primary": True, "verified": True}
+                        {
+                            "email": "ghuser@example.com",
+                            "primary": True,
+                            "verified": True,
+                        }
                     ]
                 )
             raise AssertionError(f"Unexpected endpoint: {endpoint}")

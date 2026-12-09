@@ -72,7 +72,9 @@ async def authenticated_client(
 
 
 @pytest.fixture
-def isolated_storage(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Path]:
+def isolated_storage(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> dict[str, Path]:
     """Redirect media and output directories to tmp_path so tests never touch repo files."""
     media_dir = tmp_path / "media"
     output_dir = tmp_path / "output"

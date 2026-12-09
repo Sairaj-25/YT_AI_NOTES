@@ -43,7 +43,9 @@ async def test_create_user_duplicate_email_raises(db_session):
     with pytest.raises(HTTPException) as exc:
         await create_user(
             db_session,
-            UserCreate(name="Alice2", email="alice@example.com", password="Password456!"),
+            UserCreate(
+                name="Alice2", email="alice@example.com", password="Password456!"
+            ),
         )
     assert exc.value.status_code == 400
 
@@ -56,13 +58,15 @@ async def test_authenticate_user_invalid_credentials(db_session):
     )
     with pytest.raises(HTTPException) as exc1:
         await authenticate_user(
-            db_session, UserLogin(username="missing@example.com", password="Password123!")
+            db_session,
+            UserLogin(username="missing@example.com", password="Password123!"),
         )
     assert exc1.value.status_code == 401
 
     with pytest.raises(HTTPException) as exc2:
         await authenticate_user(
-            db_session, UserLogin(username="alice@example.com", password="WrongPassword")
+            db_session,
+            UserLogin(username="alice@example.com", password="WrongPassword"),
         )
     assert exc2.value.status_code == 401
 
@@ -102,7 +106,12 @@ async def test_get_or_create_github_user_create_update_and_link(db_session):
     # Create new GitHub user
     gh_user = await get_or_create_github_user(
         db_session,
-        {"id": 1001, "login": "octocat", "name": "Octo Cat", "avatar_url": "https://img/1"},
+        {
+            "id": 1001,
+            "login": "octocat",
+            "name": "Octo Cat",
+            "avatar_url": "https://img/1",
+        },
         [{"email": "octo@example.com", "primary": True, "verified": True}],
     )
     assert gh_user.github_id == "1001"
@@ -111,7 +120,12 @@ async def test_get_or_create_github_user_create_update_and_link(db_session):
     # Update existing GitHub user
     updated = await get_or_create_github_user(
         db_session,
-        {"id": 1001, "login": "octocat", "name": "Octo Updated", "avatar_url": "https://img/2"},
+        {
+            "id": 1001,
+            "login": "octocat",
+            "name": "Octo Updated",
+            "avatar_url": "https://img/2",
+        },
         [{"email": "octo@example.com", "primary": True, "verified": True}],
     )
     assert updated.id == gh_user.id

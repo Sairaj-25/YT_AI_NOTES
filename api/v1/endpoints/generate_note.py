@@ -55,7 +55,11 @@ async def generate_note(
 
     try:
         # 1. Validate Request (strictly allow only valid YouTube URLs to prevent SSRF)
-        if not cleaned_link or len(cleaned_link) > 2048 or not is_valid_youtube_url(cleaned_link):
+        if (
+            not cleaned_link
+            or len(cleaned_link) > 2048
+            or not is_valid_youtube_url(cleaned_link)
+        ):
             return HTMLResponse(
                 "<div class='text-danger'>Please provide a valid YouTube video URL.</div>",
                 status_code=400,

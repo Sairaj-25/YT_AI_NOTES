@@ -51,16 +51,25 @@ def test_download_audio_with_metadata_success(monkeypatch, isolated_storage):
         ),
     )
 
-    result = ads.download_audio_with_metadata("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+    result = ads.download_audio_with_metadata(
+        "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+    )
     assert result == ads.AudioDownload(file_path=str(fake_file), title="Sample Video")
 
 
-def test_download_audio_with_metadata_returns_none_on_exception(monkeypatch, isolated_storage):
+def test_download_audio_with_metadata_returns_none_on_exception(
+    monkeypatch, isolated_storage
+):
     monkeypatch.setattr(ads, "YoutubeDL", lambda opts: FakeYDL({}, raise_err=True))
-    assert ads.download_audio_with_metadata("https://www.youtube.com/watch?v=dQw4w9WgXcQ") is None
+    assert (
+        ads.download_audio_with_metadata("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+        is None
+    )
 
 
-def test_download_audio_with_metadata_rejects_non_youtube_url(monkeypatch, isolated_storage):
+def test_download_audio_with_metadata_rejects_non_youtube_url(
+    monkeypatch, isolated_storage
+):
     called = False
 
     def spy_ydl(opts):
@@ -73,12 +82,19 @@ def test_download_audio_with_metadata_rejects_non_youtube_url(monkeypatch, isola
     assert called is False
 
 
-def test_download_audio_with_metadata_uses_unique_outtmpl(monkeypatch, isolated_storage):
+def test_download_audio_with_metadata_uses_unique_outtmpl(
+    monkeypatch, isolated_storage
+):
     outtmpls = []
 
     def spy_ydl(opts):
         outtmpls.append(opts["outtmpl"])
-        return FakeYDL({"title": "Same Title", "requested_downloads": [{"filepath": "media/x.m4a"}]})
+        return FakeYDL(
+            {
+                "title": "Same Title",
+                "requested_downloads": [{"filepath": "media/x.m4a"}],
+            }
+        )
 
     monkeypatch.setattr(ads, "YoutubeDL", spy_ydl)
     ads.download_audio_with_metadata("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
@@ -93,7 +109,10 @@ def test_download_audio_returns_file_path(monkeypatch, isolated_storage):
         "download_audio_with_metadata",
         lambda link: ads.AudioDownload(file_path="media/a.m4a", title="T"),
     )
-    assert ads.download_audio("https://www.youtube.com/watch?v=dQw4w9WgXcQ") == "media/a.m4a"
+    assert (
+        ads.download_audio("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+        == "media/a.m4a"
+    )
 
 
 def test_delete_downloaded_audio_inside_media_root(isolated_storage):

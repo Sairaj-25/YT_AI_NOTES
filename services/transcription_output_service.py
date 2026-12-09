@@ -25,7 +25,9 @@ def save_transcription_text(transcription: str, yt_title: str | None) -> str | N
         output_root = OUTPUT_DIR.resolve()
         output_path = (output_root / safe_transcription_filename(yt_title)).resolve()
         if not output_path.is_relative_to(output_root):
-            logger.warning("Refusing to save transcription outside output dir: %s", output_path)
+            logger.warning(
+                "Refusing to save transcription outside output dir: %s", output_path
+            )
             return None
 
         output_path.write_text(transcription, encoding="utf-8")
