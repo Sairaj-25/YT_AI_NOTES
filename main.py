@@ -25,6 +25,10 @@ logger = logging.getLogger("YT_AI_NOTES")
 # create a lifespan function to handle DB initialization
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    if settings.SESSION_SECRET_KEY == "session-secret":
+        logger.warning(
+            "Using default SESSION_SECRET_KEY; set a strong random secret in .env."
+        )
     # this runs when the app starts
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
@@ -38,6 +42,18 @@ app = FastAPI(
     description="AI-powered Notes creation",
     lifespan=lifespan,
 )
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault(
+        "Permissions-Policy", "camera=(), microphone=(), geolocation()"
+    )
+    return response
 
 
 # Sessions (cockie-based)

@@ -427,7 +427,7 @@
 
         <!-- Input Form -->
         <div class="w-full max-w-[680px] mx-auto animate-fadeUp-2">
-            <form hx-post="api/v1/note/generate"
+            <form hx-post="/api/v1/note/generate"
                   hx-target="#resultContainer"
                   hx-indicator="#loadingState"
                   aria-label="YouTube link input form">
@@ -568,6 +568,7 @@
 
     <!-- Dependencies -->
     <script src="https://cdn.jsdelivr.net/npm/marked@9.1.6/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.4/dist/purify.min.js"></script>
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
     <script src="/static/app.js"></script>
 </body>

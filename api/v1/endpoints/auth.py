@@ -9,6 +9,7 @@ from urllib.parse import urlencode
 from authlib.integrations.base_client import OAuthError
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
+from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import get_settings
@@ -35,12 +36,14 @@ def auth_message_html(kind: str, title: str, detail: str) -> str:
             """
 
 
-# ---------------------------------------------------------------------------
-# Stateless HMAC-signed state helpers (no session cookie required for CSRF)
-# Root cause: browser drops session cookie after GitHub's cross-site redirect,
-# so Authlib's session-based state lookup always returns None → MismatchingStateError.
-# Solution: embed a self-verifiable HMAC signature inside the state param itself.
-# ---------------------------------------------------------------------------
+def _build_session_user(user) -> dict:
+    return {
+        "id": user.id,
+        "email": user.email,
+        "name": getattr(user, "name", None),
+        "avatar_url": getattr(user, "avatar_url", None),
+        "auth_provider": getattr(user, "auth_provider", "local"),
+    }
 
 
 def make_state(secret: str) -> str:
@@ -53,15 +56,21 @@ def make_state(secret: str) -> str:
 
 
 def verify_state(state: str, secret: str, max_age: int = 600) -> bool:
-    """Verify the HMAC signature and that the token is not older than max_age seconds."""
+    """Verify the HMAC signature and that the token age is within [0, max_age] seconds."""
     try:
-        *parts, sig = state.split(".")
-        raw = ".".join(parts)
+        parts = state.split(".")
+        if len(parts) != 3:
+            return False
+        nonce, ts_str, sig = parts
+        if not nonce:
+            return False
+        raw = f"{nonce}.{ts_str}"
         expected = hmac.new(secret.encode(), raw.encode(), hashlib.sha256).hexdigest()
         if not hmac.compare_digest(sig, expected):
             return False
-        ts = int(parts[-1])
-        return (int(time.time()) - ts) <= max_age
+        ts = int(ts_str)
+        age = int(time.time()) - ts
+        return -60 <= age <= max_age
     except Exception:
         return False
 
@@ -72,15 +81,21 @@ async def register(
     name: str = Form(...),
     email: str = Form(...),
     password: str = Form(...),
+    confirm_password: str | None = Form(None),
     db: AsyncSession = Depends(get_db),
 ):
     try:
+        if confirm_password is not None and confirm_password != password:
+            return HTMLResponse(
+                content=auth_message_html(
+                    "danger", "Registration failed:", "Passwords do not match."
+                ),
+                status_code=400,
+            )
+
         user_data = UserCreate(name=name, email=email, password=password)
         user = await create_user(db, user_data)
-        request.session["user"] = {
-            "email": user.email,
-            "name": getattr(user, "name", None),
-        }
+        request.session["user"] = _build_session_user(user)
         display_name = user.name or user.email
         return HTMLResponse(
             content=f"""
@@ -89,10 +104,24 @@ async def register(
             """,
             status_code=200,
         )
+    except ValidationError as e:
+        first_err = e.errors()[0].get("msg", "Invalid registration details.")
+        return HTMLResponse(
+            content=auth_message_html("danger", "Registration failed:", first_err),
+            status_code=422,
+        )
     except HTTPException as e:
         return HTMLResponse(
             content=auth_message_html("danger", "Registration failed:", e.detail),
             status_code=e.status_code,
+        )
+    except Exception:
+        logger.exception("Unexpected registration error")
+        return HTMLResponse(
+            content=auth_message_html(
+                "danger", "Registration failed:", "Please try again."
+            ),
+            status_code=400,
         )
 
 
@@ -106,10 +135,7 @@ async def login(
     try:
         login_data = UserLogin(username=username, password=password)
         user = await authenticate_user(db, login_data)
-        request.session["user"] = {
-            "email": user.email,
-            "name": getattr(user, "name", None),
-        }
+        request.session["user"] = _build_session_user(user)
         display_name = user.name or user.email
         return HTMLResponse(
             content=f"""
@@ -159,7 +185,6 @@ async def github_callback(
     db: AsyncSession = Depends(get_db),
 ):
     try:
-        # Check for OAuth errors from GitHub
         error = request.query_params.get("error")
         if error:
             raise OAuthError(
@@ -170,7 +195,6 @@ async def github_callback(
         state = request.query_params.get("state", "")
         code = request.query_params.get("code", "")
 
-        # Verify CSRF state — purely via HMAC, no session lookup required
         if not state or not verify_state(state, settings.SESSION_SECRET_KEY):
             raise OAuthError(
                 error="invalid_state",
@@ -184,7 +208,6 @@ async def github_callback(
 
         redirect_uri = build_github_redirect_uri(request, settings.GITHUB_CALLBACK_URL)
 
-        # Exchange authorization code for access token directly (bypasses session-based state)
         token = await oauth.github.fetch_access_token(
             code=code,
             redirect_uri=redirect_uri,
@@ -198,13 +221,7 @@ async def github_callback(
 
         user = await get_or_create_github_user(db, profile, emails)
 
-        request.session["user"] = {
-            "id": user.id,
-            "email": user.email,
-            "name": user.name,
-            "avatar_url": user.avatar_url,
-            "auth_provider": user.auth_provider,
-        }
+        request.session["user"] = _build_session_user(user)
 
         return RedirectResponse(url="/", status_code=303)
 
@@ -223,4 +240,15 @@ async def github_callback(
         return HTMLResponse(
             content=auth_message_html("danger", "GitHub login failed:", e.detail),
             status_code=e.status_code,
+        )
+
+    except Exception:
+        logger.exception("Unexpected error during GitHub OAuth callback")
+        return HTMLResponse(
+            content=auth_message_html(
+                "danger",
+                "GitHub login failed:",
+                "Unable to complete GitHub sign-in. Please try again.",
+            ),
+            status_code=502,
         )
